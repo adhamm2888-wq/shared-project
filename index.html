@@ -260,7 +260,7 @@ function basePose(f){
  }
  if(s==='idle'&&state==='intro'&&stateT<72)return pose({hy:-88+br,lean:-.08,tilt:-.1,hR:[60,-126],hL:[-22,-102],fL:[18,0],fR:[-24,0]});
  if(s==='walk'&&f.dash>0)return pose({hy:-74,lean:.42,fL:[44,0],fR:[-40,-14],hL:[30,-112],hR:[-30,-96]});
- if(s==='walk'){var ph=f.walk,c=Math.cos(ph),n=Math.sin(ph);return pose({hy:-87-Math.abs(c)*3,fL:[18+n*24,-Math.max(0,c)*15],fR:[-18-n*24,-Math.max(0,-c)*15],hL:[43-n*7,-126],hR:[20+n*7,-132]})}
+ if(s==='walk'){var ph=f.walk,c=Math.cos(ph),n=Math.sin(ph);return pose({hy:-85-Math.abs(c)*5,lean:.11,fL:[22+n*27,-Math.max(0,c)*24],fR:[-22-n*27,-Math.max(0,-c)*24],hL:[44-n*16,-122-Math.abs(n)*4],hR:[26+n*16,-126-Math.abs(n)*4]})}
  if(s==='jump')return pose({hy:-88,lean:.14,fL:[26,-38],fR:[-16,-14],hL:[44,-152],hR:[-8,-120]});
  if(s==='crouch')return pose({hy:-50,lean:.36,fL:[34,0],fR:[-32,0],hL:[48,-86],hR:[30,-94]});
  if(s==='block')return pose({hy:-81,lean:-.05,tilt:.18,hL:[34,-158],hR:[31,-130],fR:[-32,0]});
@@ -275,8 +275,8 @@ function basePose(f){
   var m=MOVES[f.move],w=f.t<=m.s,back=f.t>m.s+m.a+5&&f.move!=='ult';
   if(back)return pose({});
   switch(f.move){
-   case 'p1':return w?pose({lean:.04,hL:[22,-138]}):pose({hx:10,lean:.2,hL:[112,-144],hR:[14,-130],fL:[36,0]});
-   case 'p2':return w?pose({lean:-.04,hR:[-18,-126]}):pose({hx:16,lean:.32,hR:[120,-140],hL:[18,-116],fL:[40,0]});
+   case 'p1':return w?pose({lean:.04,hL:[22,-138]}):pose({hx:10,lean:.2,hL:[114,-128],hR:[34,-128],fL:[36,0]});
+   case 'p2':return w?pose({lean:-.04,hR:[-18,-126]}):pose({hx:16,lean:.32,hR:[122,-126],hL:[40,-122],fL:[40,0]});
    case 'p3':return w?pose({hy:-64,lean:.34,hR:[0,-70],hL:[36,-106]}):pose({hx:12,hy:-94,lean:-.1,tilt:-.15,hR:[50,-210],hL:[8,-112],fL:[30,0],fR:[-12,-12]});
    case 'grab':return w?pose({lean:-.04,hL:[34,-136],hR:[30,-118]}):pose({hx:20,lean:.34,hL:[112,-134],hR:[104,-112],fL:[42,0]});
    case 'upper':return w?pose({hy:-58,lean:.34,hR:[8,-66],hL:[38,-104]}):pose({hx:12,hy:-98,lean:-.12,tilt:-.14,hR:[52,-212],hL:[6,-112],fL:[28,0],fR:[-14,-16]});
@@ -419,7 +419,12 @@ var PUP=(function(){
   var lf=legFn(D.legF,hF,foot(fr),Math.max(0,Math.min(1,-fr[1]/50))),lbk=legFn(D.legB,hB,foot(bk),Math.max(0,Math.min(1,-bk[1]/50)));
   /* arms: keep the direction and how stretched the skeleton's arm is */
   var reach=(dist(D.arm[0],D.arm[1])+dist(D.arm[1],D.arm[2]))*1.12;
-  var armT=function(a,sh,ext){var s=tq(sh[0],sh[1]),vx=(a[2][0]-a[0][0])/(2*ext),vy=(a[2][1]-a[0][1])/(2*ext);return armFn(D,s,[s[0]+vx*reach*1.04,s[1]+vy*reach*1.04])};
+  /* while fighting, a hand that is not raised stays in front of its shoulder, so the elbow hangs down
+     instead of sticking out behind the head */
+  var guard=f.state==='idle'||f.state==='walk'||f.state==='attack'||f.state==='block'||f.state==='crouch'||f.state==='jump';
+  var armT=function(a,sh,ext){var s=tq(sh[0],sh[1]),vx=(a[2][0]-a[0][0])/(2*ext),vy=(a[2][1]-a[0][1])/(2*ext);
+   if(guard&&vy>-.55){var min=.5*sm(-.8,-.3,vy);if(vx<min)vx=min;if(vx<.7&&vy<.3)vy+=(.3-vy)*(1-sm(.5,.7,vx))}
+   return armFn(D,s,[s[0]+vx*reach*1.04,s[1]+vy*reach*1.04])};
   var aN=armT(oR,D.shN,p.ext),aF=armT(oL,D.shF,34);
   var looseArm=function(fn,drag){return water?function(x,y){var q=fn(x,y),k=sm(420,700,y);q[0]+=(Math.sin(t*3-y*.02)*14-drag)*k;q[1]-=lift*4*k;return q}:fn};
   warp(L.arm,looseArm(aN,flow*40));
@@ -1336,7 +1341,7 @@ function animate(f){
  if(f.pose.rot<-3.1416&&tp.rot>-.01){f.pose.rot+=6.2832;if(f.op)f.op.rot+=6.2832}
  blend(f.pose,tp,f.state==='attack'?.6:(f.state==='hit'?.45:(f.state==='walk'?.34:.24)));f.rig=buildRig(f.pose);PUP.solve(f);
  var m=f.state==='attack'?MOVES[f.move]:null;
- if(m&&m.limb&&f.t>m.s-3&&f.t<=m.s+m.a+1){f.trail.push(world(f,f.rig[m.limb][2]));if(f.trail.length>10)f.trail.shift()}
+ if(m&&m.limb&&f.t>m.s&&f.t<=m.s+m.a+1){f.trail.push(world(f,f.rig[m.limb][2]));if(f.trail.length>10)f.trail.shift()}
  else if(f.trail.length){f.trail.shift();if(f.trail.length)f.trail.shift()}
 }
 function remoteInput(){var o={},k;for(k in remoteHeld)if(remoteHeld[k]&&KEYNAMES[k])o[k]=true;for(k in remoteTap)o[k]=true;remoteTap={};return o}
@@ -1819,7 +1824,7 @@ function render(){
   grabFx(me,cpu);grabFx(cpu,me);
   for(i=0;i<2;i++){
    f=fs[i];
-   if(f.trail.length>2)ribbon(f.trail,function(u){return u*(f.move==='p1'||f.move==='p2'?5:13)+.3},f.c.el,f.move==='p1'||f.move==='p2'?.5:.95,ticks*.7,f.c.el==='fire'?.55:.16);
+   if(f.trail.length>2)ribbon(f.trail,function(u){return u*(f.move==='p1'||f.move==='p2'?3:9)+.3},f.c.el,f.move==='p1'||f.move==='p2'?.5:.95,ticks*.7,f.c.el==='fire'?.55:.16);
    if((f.en>=100||f.boss)&&f.state!=='ko'&&f.state!=='down')aura(f,true);
    if(f.state==='attack'&&f.move==='special'&&f.t<MOVES.special.s){var p=palm(f);orb(f.c.el,p[0],p[1],3+17*f.t/MOVES.special.s,ticks,f.face)}
    if(f.state==='win'){var p2=palm(f),grow=Math.min(1,f.t/20);if(grow>.1)orb(f.c.el,p2[0],p2[1]-4,15*grow,ticks,f.face)}
